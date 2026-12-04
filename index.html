@@ -124,6 +124,9 @@
     #box3d.big { position: fixed; inset: 0; z-index: 900; border-radius: 0; }
     #box3d.big #view3d { height: 100vh; height: 100dvh; }
     .full-toggle { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 10px; font-weight: normal; cursor: pointer; }
+    #preview3d { display: none; height: 240px; border-radius: 12px; overflow: hidden; margin-bottom: 8px; }
+    #preview3d canvas { display: block; }
+    .modal-content { max-height: 92vh; overflow-y: auto; }
     footer { text-align: center; padding: 20px; color: #888; font-size: 0.9em; margin-top: 20px; }
     .hint { text-align: center; color: #888; font-size: 0.9em; margin-top: 10px; }
   </style>
@@ -205,7 +208,7 @@
           </div>
         </div>
         <div class="room" id="roomView"></div>
-        <p class="hint">💡 اسحبي عشان تلفين الغرفة، وقربي بإصبعين أو بعجلة الماوس. اضغطي على قطعة الديكور للبحث عنها في أمازون</p>
+        <p class="hint">💡 اسحبي عشان تلفين الغرفة، وقربي بإصبعين أو بعجلة الماوس. اضغطي على قطعة الديكور عشان تشوفين مجسمها وتبحثين عنها في أمازون</p>
         <label class="full-toggle"><input type="checkbox" id="showAll" onchange="refresh3D()"> 👀 شوفي التصميم كامل (حتى القطع اللي خارج الميزانية)</label>
       </div>
     </div>
@@ -243,6 +246,8 @@
     <button class="close-modal" onclick="closeModal()">✕</button>
     <h3 id="mTitle" style="color:#d81b60; margin-bottom:5px;"></h3>
     <p id="mSub" style="color:#666; margin-bottom:20px; font-size:0.9em;"></p>
+    <div id="preview3d"></div>
+    <p class="hint" id="previewNote" style="display:none; margin:0 0 12px">مجسم توضيحي، شكل المنتج في أمازون ممكن يختلف. اسحبي عشان تلفينه</p>
     <div id="mBody"></div>
   </div>
 </div>
@@ -412,6 +417,9 @@
       </div>
       <p class="hint">السعر الفعلي تشوفينه في أمازون</p>`;
     m.classList.add('active');
+    const shownPreview = !!(window.preview3D && window.preview3D(item, data.s || curStyle));
+    document.getElementById('preview3d').style.display = shownPreview ? 'block' : 'none';
+    document.getElementById('previewNote').style.display = shownPreview ? 'block' : 'none';
     if (typeof gtag !== 'undefined') gtag('event', 'shop_modal_opened', { item_name: item.n });
   }
 
@@ -728,6 +736,57 @@ window.render3D = (data, list, keepView) => {
   }
 };
 window.reset3D = resetView;
+
+// ---------- مجسم القطعة لحالها داخل النافذة ----------
+let pv;
+function pieceModel(g, item, style) {
+  const t = THEMES[style] || THEMES['مودرن'], n = item.n;
+  if (n.includes('سجادة')) rug(g,t,style,1.6,1.9);
+  else if (n.includes('مرآة')) mirror(g,t,style);
+  else if (n.includes('ثريا')) {
+    cyl(g,0.01,0.01,0.35,0xc9a23f,0,0.35,0);
+    const ring = mesh(g,new THREE.TorusGeometry(0.32,0.02,10,36),mat(0xc9a23f,{metalness:0.6,roughness:0.3}),0,0.17,0); ring.rotation.x = Math.PI/2;
+    for (let i=0;i<8;i++) { const a=i*Math.PI/4; mesh(g,new THREE.OctahedronGeometry(0.05),glow(0xfff2cc),Math.cos(a)*0.32,0.09,Math.sin(a)*0.32); }
+  } else if (n.includes('نجمة')) {
+    [[0,0.5,0.22],[-0.35,0.2,0.13],[0.35,0.25,0.15]].forEach(([x,y,r]) => mesh(g,new THREE.OctahedronGeometry(r),glow(0xfff0a8),x,y,0));
+  } else if (n.includes('إضاءة')) {
+    for (let i=0;i<3;i++) { const ring = mesh(g,new THREE.TorusGeometry(0.3,0.018,10,60),glow(t.led),0,i*0.06,0); ring.rotation.x = Math.PI/2; }
+  } else if (n.includes('مكتب')) desk(g,t);
+  else if (n.includes('طاولة')) sideTable(g,t,style);
+  else if (n.includes('ستارة')) curtains(g,t);
+  else if (n.includes('لوحة') || n.includes('بوسترات')) art(g,t,style);
+  else decor(g,t,style);
+}
+window.preview3D = (item, style) => {
+  try {
+    const el = document.getElementById('preview3d'); el.style.display = 'block';
+    if (!pv) {
+      const r = new THREE.WebGLRenderer({ antialias:true });
+      r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setClearColor(0x4a4553); el.appendChild(r.domElement);
+      const cam = new THREE.PerspectiveCamera(40, 1, 0.01, 50);
+      const ctl = new OrbitControls(cam, r.domElement);
+      ctl.enableDamping = true; ctl.enablePan = false; ctl.autoRotate = true;
+      ctl.addEventListener('start', () => ctl.autoRotate = false);
+      pv = { r, cam, ctl };
+    }
+    const sc = new THREE.Scene(), g = new THREE.Group(); sc.add(g);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x77707f, 2));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(2,3,3); sc.add(sun);
+    pieceModel(g, item, style);
+    const ball3 = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere());
+    const w = el.clientWidth || 300, h = el.clientHeight || 240;
+    pv.r.setSize(w, h); pv.cam.aspect = w/h; pv.cam.updateProjectionMatrix();
+    const dist = ball3.radius / Math.sin(pv.cam.fov*Math.PI/360) * 1.05;
+    pv.ctl.target.copy(ball3.center);
+    pv.cam.position.copy(ball3.center).add(new THREE.Vector3(0.35,0.55,1).normalize().multiplyScalar(dist));
+    pv.ctl.minDistance = dist*0.4; pv.ctl.maxDistance = dist*2; pv.ctl.autoRotate = true;
+    pv.r.setAnimationLoop(() => {
+      if (!document.getElementById('modal').classList.contains('active')) return pv.r.setAnimationLoop(null);
+      pv.ctl.update(); pv.r.render(sc, pv.cam);
+    });
+    return true;
+  } catch (err) { console.error(err); return false; }
+};
 if (window.refresh3D) window.refresh3D();
 </script>
 </body>
