@@ -6,14 +6,14 @@
   
   <!-- === معلومات الموقع ومحركات البحث === -->
   <title>صمّم غرفتك | صمم غرفتك على قد ميزانيتك ✨</title>
-  <meta name="description" content="أداة تفاعلية لتصميم غرف النوم بالعربي. أدخل أبعاد غرفتك وميزانيتك واحصل على اقتراح ديكور بأسعار تقديرية وروابط بحث في المتاجر.">
+  <meta name="description" content="أداة تفاعلية لتصميم غرف النوم بالعربي. أدخل أبعاد غرفتك وميزانيتك واحصل على اقتراح ديكور بأسعار تقديرية وروابط بحث في أمازون.">
   <meta name="keywords" content="تصميم غرف, ديكور, أثاث, ميزانية, غرفة نوم, ستايل, Saudi Arabia, room design">
   <meta name="author" content="صمّم غرفتك">
   <meta name="robots" content="index, follow">
   
   <!-- === Open Graph للسوشيال ميديا === -->
   <meta property="og:title" content="صمّم غرفتك | صمم غرفتك على قد ميزانيتك ✨">
-  <meta property="og:description" content="أداة تفاعلية لتصميم غرف النوم بالعربي مع أسعار تقديرية وروابط بحث في المتاجر">
+  <meta property="og:description" content="أداة تفاعلية لتصميم غرف النوم بالعربي مع أسعار تقديرية وروابط بحث في أمازون">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lottiexx.github.io/room-designer/">
   <meta property="og:locale" content="ar_SA">
@@ -21,7 +21,7 @@
   <!-- === Twitter Card === -->
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="صمّم غرفتك | صمم غرفتك على قد ميزانيتك ✨">
-  <meta name="twitter:description" content="أداة تفاعلية لتصميم غرف النوم بالعربي مع أسعار تقديرية وروابط بحث في المتاجر">
+  <meta name="twitter:description" content="أداة تفاعلية لتصميم غرف النوم بالعربي مع أسعار تقديرية وروابط بحث في أمازون">
   
   <!-- === Favicon === -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛏️</text></svg>">
@@ -79,7 +79,7 @@
     
     .step { display: none; animation: fadeIn 0.4s ease; }
     .step.active { display: block; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     
     /* Room & Budget Styles */
     .room-container { background: #f9f9f9; border-radius: 15px; padding: 20px; margin-bottom: 20px; position: relative; }
@@ -116,6 +116,14 @@
     .marker.furn { background: #8d6e63; }
     .skipped td { color: #999; }
     .room-item, .marker { white-space: nowrap; }
+    #box3d { display: none; position: relative; border-radius: 12px; overflow: hidden; }
+    #view3d { height: 460px; }
+    #view3d canvas { display: block; }
+    .tools3d { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; }
+    .tools3d button { background: rgba(255,255,255,0.92); border: none; border-radius: 10px; padding: 8px 12px; font-weight: bold; cursor: pointer; }
+    #box3d.big { position: fixed; inset: 0; z-index: 900; border-radius: 0; }
+    #box3d.big #view3d { height: 100vh; height: 100dvh; }
+    .full-toggle { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 10px; font-weight: normal; cursor: pointer; }
     footer { text-align: center; padding: 20px; color: #888; font-size: 0.9em; margin-top: 20px; }
     .hint { text-align: center; color: #888; font-size: 0.9em; margin-top: 10px; }
   </style>
@@ -189,8 +197,16 @@
           <span id="resSize"></span>
           <span id="resBud"></span>
         </div>
+        <div id="box3d">
+          <div id="view3d"></div>
+          <div class="tools3d">
+            <button type="button" id="bigBtn" onclick="toggleBig()">⛶ تكبير</button>
+            <button type="button" onclick="window.reset3D()">↺ إعادة الزاوية</button>
+          </div>
+        </div>
         <div class="room" id="roomView"></div>
-        <p class="hint">💡 اضغطي على أي قطعة للبحث عنها في المتاجر</p>
+        <p class="hint">💡 اسحبي عشان تلفين الغرفة، وقربي بإصبعين أو بعجلة الماوس. اضغطي على قطعة الديكور للبحث عنها في أمازون</p>
+        <label class="full-toggle"><input type="checkbox" id="showAll" onchange="refresh3D()"> 👀 شوفي التصميم كامل (حتى القطع اللي خارج الميزانية)</label>
       </div>
     </div>
     
@@ -239,7 +255,6 @@
   // ==========================================
   const AFFILIATE_IDS = {
     amazon: 'lottie0dc-21', // ✅ تم وضع معرفك هنا
-    noon: ''                // نتركه فارغ حالياً لحين توفر الوثيقة
   };
 
   let curStyle = '', data = {}, items = [];
@@ -299,7 +314,7 @@
     document.getElementById('resStyle').innerText = curStyle;
     document.getElementById('resSize').innerText = `${data.l}م × ${data.w}م`;
     document.getElementById('resBud').innerText = `ميزانية: ${data.b} ريال`;
-    drawRoom(); buildTable(); nextStep(3); spreadOut();
+    drawRoom(); buildTable(); nextStep(3); spreadOut(); refresh3D(false);
     if (typeof gtag !== 'undefined') gtag('event', 'design_completed', { style: curStyle, budget: data.b });
   }
 
@@ -358,6 +373,18 @@
     });
   }
 
+  // العرض الثلاثي، ولو ما اشتغل يبقى المخطط العادي
+  function refresh3D(keepView = true) {
+    if (!window.render3D || !items.length) return;
+    window.render3D(data, document.getElementById('showAll').checked ? items : splitByBudget().inside, keepView);
+  }
+
+  function toggleBig() {
+    const big = document.getElementById('box3d').classList.toggle('big');
+    document.getElementById('bigBtn').innerText = big ? '✕ إغلاق' : '⛶ تكبير';
+    document.body.style.overflow = big ? 'hidden' : '';
+  }
+
   function buildTable() {
     const { inside, outside, left } = splitByBudget();
     const row = (i, cls) => `<tr class="${cls}"><td>${i.e} ${i.n}</td><td>${i.p} ريال</td><td><button class="buy-btn" onclick='openShop(${JSON.stringify(i)})'>ابحثي</button></td></tr>`;
@@ -369,12 +396,8 @@
   }
 
   // === SHOP MODAL WITH AFFILIATE LOGIC ===
-  function getAffLink(store, query) {
-    if(store === 'Amazon') return `https://www.amazon.sa/s?k=${encodeURIComponent(query)}&tag=${AFFILIATE_IDS.amazon}`;
-    if(store === 'Noon') return `https://www.noon.com/saudi-ar/?query=${encodeURIComponent(query)}`; // بدون إحالة حالياً
-    if(store === 'HomeCentre') return `https://www.homecentre.com/sa/ar/search?q=${encodeURIComponent(query)}`; 
-    if(store === 'IKEA') return `https://www.ikea.com/sa/ar/search/?q=${encodeURIComponent(query)}`;
-    return `https://www.google.com/search?q=${encodeURIComponent(query + ' شراء')}`;
+  function getAffLink(query) {
+    return `https://www.amazon.sa/s?k=${encodeURIComponent(query)}&tag=${AFFILIATE_IDS.amazon}`;
   }
 
   function openShop(item) {
@@ -382,20 +405,19 @@
     document.getElementById('mTitle').innerText = `${item.e} ${item.n}`;
     document.getElementById('mSub').innerText = `السعر التقديري: ${item.p} ريال`;
     
-    const shops = ['Amazon', 'Noon', 'HomeCentre', 'IKEA'];
-    document.getElementById('mBody').innerHTML = shops.map(s => `
-      <div class="shop-opt" onclick="handleShopClick('${s}', '${item.n}')">
-        <b>${s}</b>
-        <span style="color:#d81b60">ابحثي في المتجر ←</span>
+    document.getElementById('mBody').innerHTML = `
+      <div class="shop-opt" onclick="handleShopClick('${item.n}')">
+        <b>Amazon.sa</b>
+        <span style="color:#d81b60">ابحثي في أمازون ←</span>
       </div>
-    `).join('') + '<p class="hint">الأسعار الفعلية تشوفينها في المتجر</p>';
+      <p class="hint">السعر الفعلي تشوفينه في أمازون</p>`;
     m.classList.add('active');
     if (typeof gtag !== 'undefined') gtag('event', 'shop_modal_opened', { item_name: item.n });
   }
 
-  function handleShopClick(shopName, itemName) {
-    if (typeof gtag !== 'undefined') gtag('event', 'shop_click', { shop_name: shopName, item_name: itemName });
-    window.open(getAffLink(shopName, itemName), '_blank');
+  function handleShopClick(itemName) {
+    if (typeof gtag !== 'undefined') gtag('event', 'shop_click', { shop_name: 'Amazon', item_name: itemName });
+    window.open(getAffLink(itemName), '_blank');
   }
 
   function closeModal() { document.getElementById('modal').classList.remove('active'); }
@@ -418,7 +440,7 @@
     document.getElementById('resStyle').innerText=curStyle;
     document.getElementById('resSize').innerText=`${data.l}م × ${data.w}م`;
     document.getElementById('resBud').innerText=`ميزانية: ${data.b} ريال`;
-    drawRoom(); buildTable(); nextStep(3); spreadOut(); dismissBanner();
+    drawRoom(); buildTable(); nextStep(3); spreadOut(); refresh3D(false); dismissBanner();
     showToast('📂 تم الاسترجاع!');
     if (typeof gtag !== 'undefined') gtag('event', 'design_loaded');
   }
@@ -440,6 +462,273 @@
     const t = document.getElementById('toast'); t.innerText = msg; t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 3000);
   }
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ألوان كل ستايل
+const THEMES = {
+  'هادئ':   { wall:0xe9e1d4, floor:0xa98a68, rug:0xd9c7a7, curtain:0xcbb89a, led:0xffc987, bed:0xf6f1e8, wood:0xd8c3a0, dark:0x8a7358, pillow:0x9caf88 },
+  'كيوت':   { wall:0xf7dce6, floor:0xd9b99b, rug:0xf4a9c0, curtain:0xf8c3d4, led:0xff9ec4, bed:0xfff3f7, wood:0xffffff, dark:0xe58cab, pillow:0xf07fa5 },
+  'مودرن':  { wall:0xdcdde0, floor:0x6f655d, rug:0x9a9a9e, curtain:0x77777d, led:0xffe0b8, bed:0xf4f4f4, wood:0xf2f2f2, dark:0x2b2b2e, pillow:0x8d8d93 },
+  'Gaming': { wall:0xc3b8d6, floor:0x3a3036, rug:0xb9b2c4, curtain:0x17151b, led:0xffab73, bed:0xf3f0f8, wood:0xf1eff5, dark:0x19181d, pillow:0x8f8a9c },
+  'فخم':    { wall:0xe6dccb, floor:0x4a3426, rug:0x8c2f3d, curtain:0x5a1f33, led:0xffc66b, bed:0xf8f2e6, wood:0xeee7da, dark:0x3b2a20, pillow:0xc5a24a }
+};
+const H = 2.7;
+let renderer, scene, camera, controls, host, walls = {}, clickable = [], size = { W:3, L:4 };
+
+const mat = (color, extra={}) => new THREE.MeshStandardMaterial({ color, roughness:0.8, ...extra });
+const glow = color => new THREE.MeshBasicMaterial({ color });
+function mesh(parent, geo, material, x=0, y=0, z=0) {
+  const m = new THREE.Mesh(geo, material); m.position.set(x,y,z);
+  m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+const box = (p,w,h,d,c,x,y,z,e) => mesh(p, new THREE.BoxGeometry(w,h,d), mat(c,e), x,y,z);
+const soft = (p,w,h,d,c,x,y,z,r=0.05) => mesh(p, new RoundedBoxGeometry(w,h,d,3,r), mat(c,{roughness:0.95}), x,y,z);
+const cyl = (p,r1,r2,h,c,x,y,z,e) => mesh(p, new THREE.CylinderGeometry(r1,r2,h,24), mat(c,e), x,y,z);
+const ball = (p,r,c,x,y,z) => mesh(p, new THREE.SphereGeometry(r,20,16), mat(c), x,y,z);
+const group = (parent, x=0, z=0, ry=0, s=1) => { const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = ry; g.scale.setScalar(s); parent.add(g); return g; };
+
+// ---------- الأثاث ----------
+function bed(g,t) {
+  box(g,2,0.34,1.15,t.wood,0,0.17,0);
+  [-0.35,0.45].forEach(x => { box(g,0.7,0.22,0.01,0xe4e1e8,x,0.17,0.58); box(g,0.16,0.02,0.02,t.dark,x,0.22,0.59); });
+  soft(g,1.95,0.2,1.12,t.bed,0,0.43,0,0.08);
+  soft(g,1.35,0.08,1.16,t.bed,0.3,0.54,0,0.04);
+  box(g,0.07,0.95,1.17,t.wood,-1.02,0.48,0);
+  soft(g,0.32,0.14,0.55,0xffffff,-0.74,0.6,-0.2,0.07);
+  soft(g,0.28,0.14,0.45,t.pillow,-0.6,0.65,0.24,0.07);
+}
+function desk(g,t) {   // وجه المكتب لجهة +z
+  box(g,1.4,0.05,0.65,t.wood,0,0.74,0);
+  [[-0.65,-0.28],[0.65,-0.28],[-0.65,0.28],[0.65,0.28]].forEach(([x,z]) => box(g,0.05,0.72,0.05,t.wood,x,0.36,z));
+  box(g,0.7,0.42,0.04,t.dark,-0.1,1.09,-0.2);
+  mesh(g,new THREE.PlaneGeometry(0.65,0.37),glow(0xb9c6ff),-0.1,1.09,-0.178);
+  box(g,0.06,0.14,0.06,t.dark,-0.1,0.83,-0.22); box(g,0.22,0.02,0.16,t.dark,-0.1,0.775,-0.22);
+  box(g,0.7,0.008,0.3,t.dark,-0.1,0.77,0.12); box(g,0.4,0.025,0.15,0xdedbe6,-0.2,0.785,0.12);
+  soft(g,0.07,0.035,0.11,t.dark,0.14,0.79,0.12,0.015);
+  box(g,0.24,0.48,0.48,0xf5f5f8,0.52,1.01,-0.04);   // الكمبيوتر
+  [0.86,1.01,1.16].forEach(y => mesh(g,new THREE.TorusGeometry(0.055,0.011,10,28),glow(0xc9b6ff),0.52,y,0.203));
+  [0.86,1.01,1.16].forEach(y => { const f = mesh(g,new THREE.TorusGeometry(0.06,0.012,10,28),glow(0xc9b6ff),0.643,y,-0.04); f.rotation.y = Math.PI/2; });
+}
+function chair(g,t) {
+  soft(g,0.48,0.09,0.46,t.dark,0,0.48,0,0.04);
+  soft(g,0.44,0.62,0.07,t.dark,0,0.88,0.23,0.035);
+  cyl(g,0.03,0.03,0.38,0x333338,0,0.25,0);
+  for (let i=0;i<5;i++) { const a=i*Math.PI*2/5; const leg=box(g,0.3,0.035,0.045,0x222226,Math.cos(a)*0.14,0.08,-Math.sin(a)*0.14); leg.rotation.y=a; ball(g,0.04,0x111114,Math.cos(a)*0.29,0.04,-Math.sin(a)*0.29); }
+}
+function wardrobe(g,t,rail) {   // وحدة أدراج مفتوحة + علّاقة ملابس
+  box(g,1.2,0.72,0.4,t.wood,0,0.38,0);
+  for (let i=0;i<3;i++) for (let j=0;j<2;j++) box(g,0.34,0.29,0.02,t.dark,-0.38+i*0.38,0.21+j*0.34,0.2);
+  if (!rail) return;
+  box(g,1.25,0.05,0.35,t.dark,0,1.95,-0.02);
+  const bar = cyl(g,0.015,0.015,1.15,t.dark,0,1.74,0); bar.rotation.z = Math.PI/2;
+  [-0.56,0.56].forEach(x => box(g,0.04,0.28,0.04,t.dark,x,1.82,0));
+  [t.dark,t.dark,0xf4f4f4,t.pillow].forEach((c,i) => soft(g,0.09,0.68,0.36,c,-0.3+i*0.13,1.34,0,0.03));
+}
+
+// ---------- قطع الديكور (تطلع حسب الميزانية) ----------
+function rug(g,t,style,w,d) {
+  if (style==='Gaming') [0xff4fd8,0x4fd8ff].forEach((c,i) => mesh(g,new THREE.BoxGeometry(w+0.1-i*0.05,0.008+i*0.002,d+0.1-i*0.05),glow(c),0,0.006+i*0.002,0));
+  soft(g,w,0.03,d,t.rug,0,0.02,0,0.012);
+  const n = 1400, tufts = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.017,0), mat(t.rug,{roughness:1}), n), o = new THREE.Object3D();
+  for (let i=0;i<n;i++) { o.position.set((Math.random()-0.5)*(w-0.05),0.037,(Math.random()-0.5)*(d-0.05)); o.updateMatrix(); tufts.setMatrixAt(i,o.matrix); }
+  tufts.receiveShadow = true; g.add(tufts);
+}
+function mirror(g,t,style) {
+  const frame = style==='فخم' ? 0xc9a23f : style==='هادئ' ? 0xa67c52 : style==='كيوت' ? 0xef8fb0 : t.dark;
+  const glass = { color:0xdfe8f2, roughness:0.08, metalness:0.55 };
+  if (style==='مودرن' || style==='كيوت') {
+    const f = cyl(g,0.38,0.38,0.05,frame,0,1.25,0); f.rotation.x = Math.PI/2;
+    const m = cyl(g,0.33,0.33,0.06,glass.color,0,1.25,0,glass); m.rotation.x = Math.PI/2;
+  } else {
+    box(g,0.65,1.7,0.05,frame,0,0.87,0);
+    box(g,0.57,1.62,0.06,glass.color,0,0.87,0,glass);
+    if (style==='Gaming') mesh(g,new THREE.BoxGeometry(0.7,1.75,0.02),glow(0xb89cff),0,0.87,-0.03);
+  }
+}
+function lighting(g,t,style,W,L) {
+  if (style==='فخم') {
+    cyl(g,0.01,0.01,0.35,0xc9a23f,0,H-0.18,0);
+    const ring = mesh(g,new THREE.TorusGeometry(0.32,0.02,10,36),mat(0xc9a23f,{metalness:0.6,roughness:0.3}),0,H-0.38,0); ring.rotation.x = Math.PI/2;
+    for (let i=0;i<8;i++) { const a=i*Math.PI/4; mesh(g,new THREE.OctahedronGeometry(0.05),glow(0xfff2cc),Math.cos(a)*0.32,H-0.46,Math.sin(a)*0.32); }
+  } else {  // شريط LED أعلى الجدارين
+    mesh(walls.left,new THREE.BoxGeometry(0.03,0.04,L),glow(t.led),-W/2+0.03,H-0.12,0);
+    mesh(walls.front,new THREE.BoxGeometry(W,0.04,0.03),glow(t.led),0,H-0.12,-L/2+0.03);
+    if (style==='كيوت') for (let i=0;i<5;i++) mesh(walls.front,new THREE.OctahedronGeometry(0.07),glow(0xfff0a8),-0.6+i*0.3,2.2+(i%2)*0.14,-L/2+0.06);
+  }
+  const p = new THREE.PointLight(t.led, 5, 6, 1.8); p.position.set(-W/4,H-0.45,-L/4); g.add(p);
+}
+function sideTable(g,t,style) {
+  const top = style==='مودرن' ? {color:0xbfe3f0,transparent:true,opacity:0.55,roughness:0.1} : style==='فخم' ? {color:0xf1efec,roughness:0.2} : {color:t.wood};
+  cyl(g,0.28,0.28,0.04,top.color,0,0.45,0,top);
+  cyl(g,0.03,0.03,0.43,style==='فخم'?0xc9a23f:t.dark,0,0.22,0);
+  cyl(g,0.17,0.19,0.02,style==='فخم'?0xc9a23f:t.dark,0,0.01,0);
+}
+function curtains(g,t) {   // على إحداثيات الشباك
+  [-1,1].forEach(s => { for (let i=0;i<5;i++) { const x = s*(0.68+i*0.09); cyl(g,0.055,0.065,2.35,t.curtain,x,1.19,0.1+(i%2)*0.03,{roughness:1}); } });
+  box(g,2.2,0.04,0.04,t.dark,0,2.39,0.1);
+}
+function decor(g,t,style) {
+  if (style==='هادئ') {
+    cyl(g,0.17,0.12,0.32,0xc98f6b,0,0.16,0);
+    for (let i=0;i<16;i++) { const l = ball(g,0.1,i%2?0x5f8a55:0x77a468,Math.sin(i*2.4)*0.16,0.45+i*0.035,Math.cos(i*2.4)*0.16); l.scale.set(1,0.45,1); }
+  } else if (style==='كيوت') {
+    const c = 0xc79a72; ball(g,0.18,c,0,0.18,0); ball(g,0.13,c,0,0.44,0);
+    [-1,1].forEach(s => { ball(g,0.05,c,s*0.1,0.55,0); ball(g,0.075,c,s*0.14,0.08,0.12); ball(g,0.017,0x222222,s*0.045,0.47,0.12); });
+    ball(g,0.045,0xf2d9c0,0,0.42,0.12);
+  } else if (style==='فخم') {
+    box(g,0.32,0.7,0.32,0xf1efec,0,0.35,0);
+    const k = mesh(g,new THREE.TorusKnotGeometry(0.11,0.035,80,12),mat(0xc9a23f,{metalness:0.7,roughness:0.25}),0,0.9,0); k.rotation.y = 0.5;
+  }
+}
+function art(g,t,style) {   // لوحة أو بوسترات على الجدار
+  const colors = style==='Gaming' ? [0x6a4cff,0xff4f9a,0x22c7d6] : [0xd96c4f,0x2f5d73,0xe0b34a];
+  colors.forEach((c,i) => { box(g,0.36,0.5,0.02,t.dark,-0.44+i*0.44,1.75,0); box(g,0.31,0.45,0.03,c,-0.44+i*0.44,1.75,0); mesh(g,new THREE.CircleGeometry(0.08,20),glow(0xf4f1ea),-0.44+i*0.44,1.8,0.02); });
+}
+
+// ---------- بناء الغرفة ----------
+function build(data, list) {
+  const t = THEMES[data.s] || THEMES['مودرن'];
+  const W = Math.min(8, Math.max(2, +data.w || 3)), L = Math.min(8, Math.max(2, +data.l || 4));
+  size = { W, L };
+  const s = Math.min(1, W/3.2, L/3.4);   // تصغير الأثاث للغرف الصغيرة
+  scene = new THREE.Scene(); clickable = [];
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5f70, 1.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(1.5,4.5,2.5); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024,1024); Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6}); sun.shadow.bias = -0.002; scene.add(sun);
+
+  const floor = mesh(scene,new THREE.PlaneGeometry(W,L),mat(t.floor)); floor.rotation.x = -Math.PI/2; floor.castShadow = false;
+  for (let x=-W/2+0.2; x<W/2; x+=0.2) box(scene,0.006,0.002,L,0x000000,x,0.001,0,{transparent:true,opacity:0.18});
+
+  walls = {};
+  const defs = { front:[W,0,-L/2,0], back:[W,0,L/2,Math.PI], left:[L,-W/2,0,Math.PI/2], right:[L,W/2,0,-Math.PI/2] };
+  for (const [name,[len,x,z,ry]] of Object.entries(defs)) {
+    walls[name] = group(scene);
+    const p = mesh(walls[name],new THREE.PlaneGeometry(len,H),mat(t.wall),x,H/2,z); p.rotation.y = ry; p.castShadow = false;
+  }
+  // مكان على جدار: along = الإزاحة على طول الجدار
+  const onWall = (name, along, off=0.04) => {
+    const [,x,z,ry] = defs[name];
+    const g = group(walls[name], x + Math.sin(ry)*off, z + Math.cos(ry)*off, ry);
+    if (name==='front' || name==='back') g.position.x = along; else g.position.z = along;
+    return g;
+  };
+  const side = n => (n==='front'||n==='back') ? W : L;
+
+  // الباب
+  const doorAt = { front: W/2-0.55, back: 0, left: L/2-0.55, right: L/2-0.55 }[data.d];
+  const door = onWall(data.d, doorAt);
+  box(door,0.9,2.1,0.05,0xf7f5f2,0,1.05,0); ball(door,0.04,0x8a8a90,0.32,1.02,0.06);
+
+  // الشباك
+  let winAt = 0;
+  if (data.wi === data.d) winAt = data.d==='back' ? -Math.min(1.2, side(data.wi)/2-0.6) : -side(data.wi)/2 + 0.85;
+  const win = onWall(data.wi, winAt);
+  box(win,1.25,1.15,0.04,0xffffff,0,1.55,0);
+  [-0.29,0.29].forEach(x => mesh(win,new THREE.PlaneGeometry(0.5,1.02),glow(0xdceeff),x,1.55,0.025));
+  for (let i=0;i<12;i++) box(win,0.045,0.5,0.07,0xeeeef2,-0.4+i*0.073,0.55,0.01);   // دفاية تحت الشباك
+
+  const has = n => (data.f || []).includes(n);
+  const find = w => list.find(i => i.n.includes(w));
+  const tag = (g, item) => { if (item) { g.userData.item = item; clickable.push(g); } };
+
+  if (has('سرير')) bed(group(scene, -W/2+1.08*s, -L/2+0.62*s, 0, s), t);
+
+  const deskItem = find('مكتب');
+  const deskZ = Math.max(-L/2+0.75*s, Math.min(0.15, L/2-1.45));
+  if (has('مكتب') || deskItem) { const g = group(scene, W/2-0.35*s, deskZ, -Math.PI/2, s); desk(g,t); tag(g,deskItem); }
+  if (has('كرسي')) chair(group(scene, W/2-1.0*s, deskZ, -Math.PI/2, s), t);
+  if (has('دولاب')) wardrobe(group(scene, -W/2+0.22*s, Math.min(L/2-1.45*s, 0.25), Math.PI/2, s), t, data.wi!=='left');
+
+  const r = find('سجادة');
+  if (r) { const g = group(scene, -0.1, Math.min(0.55, L/2-1)); rug(g,t,data.s,Math.min(1.9,W*0.6),Math.min(2.1,L*0.5)); tag(g,r); }
+  const m = find('مرآة');
+  if (m) { const sd = data.d==='left' ? 'right' : 'left'; const g = onWall(sd, L/2-0.5, 0.07); scene.add(g); g.visible = true; tag(g,m); mirror(g,t,data.s); walls[sd].add(g); }
+  const li = find('إضاءة') || find('ثريا');
+  if (li) { const g = group(scene); lighting(g,t,data.s,W,L); tag(g,li); }
+  const tb = find('طاولة');
+  if (tb) { const g = group(scene, -W/2+0.32, -L/2+1.55*s, 0, s); sideTable(g,t,data.s); tag(g,tb); }
+  const c = find('ستارة');
+  if (c) { const g = onWall(data.wi, winAt); curtains(g,t); tag(g,c); }
+  const d = find('نباتات') || find('دمى') || find('تمثال');
+  if (d) { const g = group(scene, W/2-0.3, -L/2+0.3); decor(g,t,data.s); tag(g,d); }
+  const a = find('لوحة') || find('بوسترات');
+  if (a) { const n = data.wi==='right' ? 'left' : 'right'; const g = onWall(n, n==='right' ? deskZ : -L/4); art(g,t,data.s); tag(g,a); }
+}
+
+// ---------- العرض والتحكم ----------
+function resetView() {
+  const { W, L } = size;
+  const fit = Math.max(1, 1.15 / camera.aspect);
+  controls.target.set(0, 0.9, -0.2);
+  camera.position.set(W*0.12, 0.9 + 1.7*fit, -0.2 + (L/2 + 2.4)*fit);
+  controls.maxDistance = Math.max(W,L)*3;
+  controls.update();
+}
+function resize() {
+  if (!host.clientWidth) return;
+  renderer.setSize(host.clientWidth, host.clientHeight);
+  camera.aspect = host.clientWidth / host.clientHeight; camera.updateProjectionMatrix();
+}
+function init() {
+  host = document.getElementById('view3d');
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setClearColor(0x2a2630);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+  camera = new THREE.PerspectiveCamera(50, 1, 0.05, 100);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 0.8; controls.maxPolarAngle = Math.PI/2 - 0.03;
+  new ResizeObserver(resize).observe(host);
+
+  // ضغطة (بدون سحب) على قطعة تفتح المتاجر
+  let down;
+  renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 6) return;
+    const b = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1, -(e.clientY-b.top)/b.height*2+1), camera);
+    const hit = ray.intersectObjects(scene.children, true).find(h => h.object.isMesh && shown(h.object) && !(h.object.geometry.type==='PlaneGeometry' && h.object.material.side===THREE.FrontSide && h.object.material.isMeshStandardMaterial && h.object.position.y===0));
+    for (let o = hit && hit.object; o; o = o.parent) if (o.userData.item) return window.openShop(o.userData.item);
+  });
+
+  renderer.setAnimationLoop(() => {
+    if (!scene || !host.clientWidth) return;
+    controls.update();
+    // نخفي الجدار اللي بين الكاميرا والغرفة
+    const p = camera.position, { W, L } = size;
+    walls.front.visible = p.z > -L/2; walls.back.visible = p.z < L/2;
+    walls.left.visible = p.x > -W/2; walls.right.visible = p.x < W/2;
+    renderer.render(scene, camera);
+  });
+}
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+
+window.render3D = (data, list, keepView) => {
+  try {
+    document.getElementById('box3d').style.display = 'block';
+    if (!renderer) init();
+    build(data, list); resize();
+    if (!keepView) resetView();
+    document.getElementById('roomView').style.display = 'none';
+    return true;
+  } catch (err) {
+    console.error(err); document.getElementById('box3d').style.display = 'none';
+    document.getElementById('roomView').style.display = ''; return false;
+  }
+};
+window.reset3D = resetView;
+if (window.refresh3D) window.refresh3D();
 </script>
 </body>
 </html>
